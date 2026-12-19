@@ -46,6 +46,8 @@ pub enum Error {
     InvalidWindow = 4,
     InsufficientObservations = 5,
     Overflow = 6,
+    /// The newest observation is older than the requested window.
+    StaleData = 7,
 }
 
 #[contract]
@@ -111,6 +113,12 @@ impl TwapOracle {
         if items.len() < 2 {
             return Err(Error::InsufficientObservations);
         }
+        // Freshness: the last price is only extended to `now` while it is no
+        // older than the requested window (inclusive). Older data is stale.
+        let newest = items.get(items.len() - 1).unwrap();
+        if now.saturating_sub(newest.recorded_at) > window_seconds {
+            return Err(Error::StaleData);
+        }
         let mut weighted = 0i128;
         let mut duration = 0u64;
         let mut previous: Option<Observation> = None;
@@ -152,6 +160,16 @@ impl TwapOracle {
         }
         Ok(weighted / duration as i128)
     }
+    /// Ledger timestamp of the latest recorded price, if any.
+    pub fn get_last_recorded(env: Env, invoice_id: BytesN<32>) -> Option<u64> {
+        let items: Vec<Observation> = env
+            .storage()
+            .persistent()
+            .get(&DataKey::Observations(invoice_id))
+            .unwrap_or(Vec::new(&env));
+        items.last().map(|item| item.recorded_at)
+    }
+
     pub fn get_observations(env: Env, invoice_id: BytesN<32>) -> Vec<Observation> {
         env.storage()
             .persistent()

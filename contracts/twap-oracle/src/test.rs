@@ -277,7 +277,7 @@ fn get_observations_is_empty_for_unknown_invoice_and_keeps_order() {
     assert_eq!(obs.get(2).unwrap().recorded_at, T + 2);
 }
 
-// ── predecessor coverage ───────────────────────────────────────────
+// ── predecessor coverage and freshness ─────────────────────────────────────
 
 #[test]
 fn day_quote_includes_the_predecessor_price() {
@@ -291,4 +291,38 @@ fn day_quote_includes_the_predecessor_price() {
     assert_eq!(client.get_twap(&inv(&env), &DAY), 104);
     // The one-hour window starts at T + DAY: 100 for 1_800s, then 300 for 1_800s.
     assert_eq!(client.get_twap(&inv(&env), &HOUR), 200);
+}
+
+#[test]
+fn stale_observations_are_rejected_at_the_window_boundary() {
+    let env = Env::default();
+    let client = setup(&env);
+    record_at(&env, &client, T, 100);
+    record_at(&env, &client, T + 10, 200);
+    assert_eq!(client.get_last_recorded(&inv(&env)), Some(T + 10));
+
+    // The window itself is the inclusive freshness limit.
+    env.ledger().set_timestamp(T + 10 + HOUR);
+    assert!(client.try_get_twap(&inv(&env), &HOUR).is_ok());
+    env.ledger().set_timestamp(T + 10 + HOUR + 1);
+    assert_eq!(
+        client.try_get_twap(&inv(&env), &HOUR),
+        Err(Ok(Error::StaleData))
+    );
+    // Longer windows tolerate the same age.
+    assert!(client.try_get_twap(&inv(&env), &FOUR_HOURS).is_ok());
+
+    // A new observation restores availability without rewriting history.
+    let before = client.get_observations(&inv(&env)).len();
+    client.record_price(&inv(&env), &300);
+    assert_eq!(client.get_observations(&inv(&env)).len(), before + 1);
+    assert!(client.try_get_twap(&inv(&env), &HOUR).is_ok());
+    assert_eq!(
+        client.get_last_recorded(&inv(&env)),
+        Some(T + 10 + HOUR + 1)
+    );
+    assert_eq!(
+        client.get_last_recorded(&BytesN::from_array(&env, &[9u8; 32])),
+        None
+    );
 }
