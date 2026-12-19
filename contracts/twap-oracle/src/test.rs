@@ -124,19 +124,25 @@ fn record_price_rejects_zero_and_negative() {
 }
 
 #[test]
-fn record_price_prunes_observations_older_than_a_day() {
+fn record_price_keeps_the_predecessor_of_the_day_window() {
     let env = Env::default();
     let client = setup(&env);
     record_at(&env, &client, T, 100);
-    // Exactly one day later the first sample is still retained.
+    // Exactly one day later the first sample is the window start itself.
     record_at(&env, &client, T + DAY, 200);
     assert_eq!(client.get_observations(&inv(&env)).len(), 2);
-    // One second further the first sample is dropped.
+    // One second further it is the predecessor of the window and is kept.
     record_at(&env, &client, T + DAY + 1, 300);
     let obs = client.get_observations(&inv(&env));
-    assert_eq!(obs.len(), 2);
+    assert_eq!(obs.len(), 3);
+    assert_eq!(obs.get(0).unwrap().price, 100);
+    // Once a newer sample reaches the window start it replaces the predecessor.
+    record_at(&env, &client, T + 2 * DAY, 400);
+    let obs = client.get_observations(&inv(&env));
+    assert_eq!(obs.len(), 3);
     assert_eq!(obs.get(0).unwrap().price, 200);
     assert_eq!(obs.get(1).unwrap().price, 300);
+    assert_eq!(obs.get(2).unwrap().price, 400);
 }
 
 // ── get_twap ───────────────────────────────────────────────────────────────
@@ -269,4 +275,20 @@ fn get_observations_is_empty_for_unknown_invoice_and_keeps_order() {
     assert_eq!(obs.get(0).unwrap().price, 10);
     assert_eq!(obs.get(2).unwrap().price, 30);
     assert_eq!(obs.get(2).unwrap().recorded_at, T + 2);
+}
+
+// ── predecessor coverage ───────────────────────────────────────────
+
+#[test]
+fn day_quote_includes_the_predecessor_price() {
+    let env = Env::default();
+    let client = setup(&env);
+    record_at(&env, &client, T, 100);
+    record_at(&env, &client, T + DAY + 1_800, 300);
+    env.ledger().set_timestamp(T + DAY + 3_600);
+    // Window start T + 3600: the predecessor (100) covers 84_600s, then 300 for
+    // 1_800s: (100 * 84_600 + 300 * 1_800) / 86_400 = 104.
+    assert_eq!(client.get_twap(&inv(&env), &DAY), 104);
+    // The one-hour window starts at T + DAY: 100 for 1_800s, then 300 for 1_800s.
+    assert_eq!(client.get_twap(&inv(&env), &HOUR), 200);
 }

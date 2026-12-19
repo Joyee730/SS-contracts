@@ -72,11 +72,21 @@ impl TwapOracle {
             .persistent()
             .get(&key)
             .unwrap_or(Vec::new(&env));
+        // Keep every observation inside the 24-hour window plus the newest one
+        // at or before its start: that predecessor prices the interval until the
+        // first in-window observation. Anything older is redundant.
+        let window_start = now.saturating_sub(DAY);
+        let mut predecessor: Option<Observation> = None;
         let mut kept = Vec::new(&env);
         for item in old.iter() {
-            if now.saturating_sub(item.recorded_at) <= DAY {
+            if item.recorded_at <= window_start {
+                predecessor = Some(item);
+            } else {
                 kept.push_back(item);
             }
+        }
+        if let Some(previous) = predecessor {
+            kept.push_front(previous);
         }
         kept.push_back(Observation {
             price,
