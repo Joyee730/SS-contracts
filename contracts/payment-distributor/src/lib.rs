@@ -549,6 +549,12 @@ impl PaymentDistributor {
     /// weight_N]` to split `refund_amount` pro-rata across funders by
     /// contribution weight. Integer-division dust is assigned to the last
     /// funder so the full amount is always conserved.
+    ///
+    /// The escrow origin policy matches `distribute_payment` and `refund_excess`
+    /// (Issue #701): once an escrow is bound with `set_escrow_contract` only
+    /// that address may call this, and the check runs before any state change
+    /// or token transfer. With no escrow bound the call stays open to any
+    /// authorizing origin.
     pub fn distribute_refund(
         env: Env,
         escrow_contract: Address,
@@ -1132,6 +1138,9 @@ mod integration_test;
 mod test;
 #[cfg(test)]
 mod test_fee_promotion;
+
+#[cfg(test)]
+mod refund_origin_tests;
 
 #[cfg(test)]
 mod benchmarks;
