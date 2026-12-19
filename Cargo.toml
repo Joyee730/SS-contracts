@@ -68,6 +68,7 @@ members = [
     "contracts/upgrade-registry",
     "contracts/auditor-attestation",
     "contracts/timelock",
+    "contracts/ipfs_registry",
     "contracts/common",
 ]
 
