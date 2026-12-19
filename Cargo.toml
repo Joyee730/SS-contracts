@@ -69,6 +69,7 @@ members = [
     "contracts/auditor-attestation",
     "contracts/timelock",
     "contracts/common",
+    "contracts/invoice-nav-oracle",
 ]
 
 [workspace.dependencies]
