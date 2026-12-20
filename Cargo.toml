@@ -70,6 +70,7 @@ members = [
     "contracts/timelock",
     "contracts/ipfs_registry",
     "contracts/common",
+    "contracts/invoice-nav-oracle",
 ]
 
 [workspace.dependencies]

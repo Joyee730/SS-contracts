@@ -1225,6 +1225,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "invoice-nav-oracle"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "invoice-performance-alert"
 version = "0.1.0"
 dependencies = [
