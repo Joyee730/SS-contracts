@@ -68,8 +68,10 @@ members = [
     "contracts/upgrade-registry",
     "contracts/auditor-attestation",
     "contracts/timelock",
+    "contracts/ipfs_registry",
     "contracts/common",
     "contracts/kyc-attestation",
+    "contracts/invoice-nav-oracle",
 ]
 
 [workspace.dependencies]
